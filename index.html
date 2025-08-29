@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shake for Hearts</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        canvas {
+            border: 2px solid #f472b6;
+            background-color: #fef9f8;
+        }
+        #message {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #f472b6;
+            text-align: center;
+            font-family: 'Arial', sans-serif;
+            color: #db2777;
+        }
+        #instructions {
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #f472b6;
+            max-width: 500px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body class="bg-pink-100 flex flex-col items-center justify-center min-h-screen">
+    <h1 class="text-4xl font-bold text-pink-600 mb-4">Shake for Hearts!</h1>
+    <div id="instructions" class="text-lg text-pink-800 mb-4">
+        <p><strong>How to Play:</strong></p>
+        <ul class="list-disc list-inside">
+            <li>On your phone, <strong>shake gently</strong> to see a loving message!</li>
+            <li>On a computer, <strong>click the canvas</strong> to reveal a message.</li>
+            <li>Shake or click 25 times to win and get a special message!</li>
+            <li>Watch the cute hearts fall and enjoy the love! 💖</li>
+            <li>Click <strong>Play Again</strong> to restart.</li>
+        </ul>
+    </div>
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+    <div id="message" class="text-xl"></div>
+    <p id="score" class="text-lg text-pink-800 mt-4">Shakes: 0</p>
+    <button id="restart" class="mt-4 px-4 py-2 bg-pink-500 text-white rounded hover:bg-pink-600" style="display: none;">Play Again</button>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const messageDiv = document.getElementById('message');
+        const scoreDisplay = document.getElementById('score');
+        const restartButton = document.getElementById('restart');
+
+        let hearts = [];
+        let score = 0;
+        let gameOver = false;
+        let lastShakeTime = 0;
+        let shakeThreshold = 15; // Adjust for shake sensitivity
+
+        const messages = [
+            "You are a gift to the world, and you deserve all the happiness! 🎁💖",
+            "I'm here to wrap you in love and remind you how special you are! 🎁💖",
+            "Your strength shines brighter than any star—keep being you! 🎁💖",
+            "You don't deserve anything but the best, and I'm always by your side! 🎁💖",
+            "Your courage is unstoppable, and I'm cheering for you always! 🎁💖",
+            "You're wrapped in love and capable of amazing things! 🎁💖",
+            "No sadness can dim your incredible light—you're a true gem! 🎁💖",
+            "I'm here for you, and I know you're brave enough to conquer anything! 🎁💖",
+            "You are stronger than you know, and happiness is yours to claim! 🎁💖",
+            "Every day, you unwrap new possibilities with your beautiful heart! 🎁💖",
+            "Your kindness makes the world a better place—shine on! 🎁💖",
+            "You're a treasure, and your heart is pure gold! 🎁💖",
+            "Keep sparkling, because you're absolutely one of a kind! 🎁💖",
+            "Your dreams are within reach, and I'm rooting for you! 🎁💖",
+            "You light up every room with your amazing energy! 🎁💖",
+            "No challenge is too big for your incredible spirit! 🎁💖",
+            "You're wrapped in warmth and love, today and always! 🎁💖",
+            "Your smile is a gift that brightens everyone's day! 🎁💖",
+            "You're unstoppable, and your heart is so brave! 🎁💖",
+            "You make the world more beautiful just by being you! 🎁💖",
+            "Your resilience is inspiring—keep shining bright! 🎁💖",
+            "I'm always here to remind you how wonderful you are! 🎁💖",
+            "You deserve every bit of joy that comes your way! 🎁💖",
+            "Your heart is a beacon of hope and love! 🎁💖",
+            "You're a superstar, and the world loves your glow! 🎁💖"
+        ];
+
+        class Heart {
+            constructor() {
+                this.x = Math.random() * (canvas.width - 40);
+                this.y = -40;
+                this.speed = Math.random() * 2 + 1;
+                this.size = 40;
+                this.type = Math.floor(Math.random() * 3); // 0: Sparkly, 1: Outlined, 2: Patterned
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // Adjusted Bezier curves for a rounder, cuter heart
+                const s = this.size;
+                ctx.beginPath();
+                ctx.moveTo(0, s * 0.3);
+                ctx.bezierCurveTo(s * 0.1, s * -0.1, s * 0.5, s * 0.1, s * 0.5, s * 0.4);
+                ctx.bezierCurveTo(s * 0.5, s * 0.7, s * 0.1, s * 0.9, 0, s * 0.9);
+                ctx.bezierCurveTo(-s * 0.1, s * 0.9, -s * 0.5, s * 0.7, -s * 0.5, s * 0.4);
+                ctx.bezierCurveTo(-s * 0.5, s * 0.1, -s * 0.1, s * -0.1, 0, s * 0.3);
+
+                if (this.type === 0) { // Sparkly heart
+                    ctx.fillStyle = '#f472b6';
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(s * 0.25, s * 0.25, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(-s * 0.25, s * 0.25, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.type === 1) { // Outlined heart
+                    ctx.strokeStyle = '#db2777';
+                    ctx.lineWidth = 3;
+                    ctx.fillStyle = 'rgba(244, 114, 182, 0.3)';
+                    ctx.fill();
+                    ctx.stroke();
+                } else { // Patterned heart (polka dots)
+                    ctx.fillStyle = '#f9a8d4';
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    for (let i = -2; i <= 2; i += 2) {
+                        for (let j = 0; j <= 2; j += 2) {
+                            ctx.beginPath();
+                            ctx.arc(i * s / 6, j * s / 6 + s * 0.2, 3, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            update() {
+                this.y += this.speed;
+                if (this.y > canvas.height) {
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        function spawnHeart() {
+            if (!gameOver) {
+                hearts.push(new Heart());
+            }
+        }
+
+        function showMessage(text) {
+            messageDiv.innerText = text;
+            messageDiv.style.display = 'block';
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 4000); // Messages display for 4 seconds
+        }
+
+        function handleInteraction() {
+            if (!gameOver) {
+                score++;
+                scoreDisplay.innerText = `Shakes: ${score}`;
+                showMessage(messages[Math.floor(Math.random() * messages.length)]);
+                if (score >= 25) {
+                    gameOver = true;
+                    showMessage("You're absolutely amazing! Keep shining! 🎁💖");
+                    restartButton.style.display = 'block';
+                }
+            }
+        }
+
+        // Handle mouse clicks for desktop
+        canvas.addEventListener('click', () => {
+            handleInteraction();
+        });
+
+        // Handle device motion for mobile
+        if (window.DeviceMotionEvent) {
+            window.addEventListener('devicemotion', (event) => {
+                if (gameOver) return;
+
+                const acceleration = event.accelerationIncludingGravity;
+                const magnitude = Math.sqrt(
+                    acceleration.x * acceleration.x +
+                    acceleration.y * acceleration.y +
+                    acceleration.z * acceleration.z
+                );
+
+                const now = Date.now();
+                if (magnitude > shakeThreshold && now - lastShakeTime > 500) {
+                    handleInteraction();
+                    lastShakeTime = now;
+                }
+            });
+        } else {
+            console.log("DeviceMotionEvent not supported");
+        }
+
+        function gameLoop() {
+            if (gameOver) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hearts = hearts.filter(heart => !heart.update());
+            hearts.forEach(heart => heart.draw());
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        restartButton.addEventListener('click', () => {
+            hearts = [];
+            score = 0;
+            gameOver = false;
+            scoreDisplay.innerText = `Shakes: 0`;
+            restartButton.style.display = 'none';
+            gameLoop();
+        });
+
+        setInterval(spawnHeart, 1000);
+        gameLoop();
+
+        // Request permission for DeviceMotionEvent on iOS 13+
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission()
+                .then(permissionState => {
+                    if (permissionState === 'granted') {
+                        console.log("Device motion permission granted");
+                    } else {
+                        console.log("Device motion permission denied");
+                    }
+                })
+                .catch(console.error);
+        }
+    </script>
+</body>
+</html>
